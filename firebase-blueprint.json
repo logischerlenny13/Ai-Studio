@@ -1,0 +1,285 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and non-secret gateway preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "organizationName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "preferredProviderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "preferredModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "configuredProviders": {
+          "type": "array",
+          "description": "Bounded list of non-secret provider identifiers enabled by the user (max 15)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "department",
+        "organizationName",
+        "onboardingCompleted",
+        "preferredProviderId",
+        "preferredModel",
+        "configuredProviders",
+        "theme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Saved conversation metadata belonging strictly to one user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "lastProviderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "lastModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "preview": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "lastProviderId",
+        "lastModel",
+        "messageCount",
+        "preview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "Single persisted text/image-prompt turn inside a user chat thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "providerId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "providerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["text", "image"]
+        },
+        "latencyMs": {
+          "type": "integer"
+        },
+        "voiceSource": {
+          "type": "boolean"
+        },
+        "hasGeneratedImage": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "chatId",
+        "role",
+        "content",
+        "providerId",
+        "providerName",
+        "model",
+        "mode",
+        "latencyMs",
+        "voiceSource",
+        "hasGeneratedImage",
+        "createdAt"
+      ]
+    },
+    "AppDashboardConfig": {
+      "title": "AppDashboardConfig",
+      "description": "Admin-managed dashboard greeting, announcement banner, and server-fallback flag.",
+      "type": "object",
+      "properties": {
+        "greeting": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "announcement": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "allowServerFallback": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["greeting", "announcement", "allowServerFallback", "updatedAt"]
+    },
+    "ProviderGuideOverride": {
+      "title": "ProviderGuideOverride",
+      "description": "Admin-managed custom step-by-step API key instructions per provider.",
+      "type": "object",
+      "properties": {
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "portalUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "stepsText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["providerId", "title", "portalUrl", "stepsText", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile document containing account details and non-secret model preferences."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Previous chat conversations owned by the user."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageRecord" },
+      "description": "Persisted messages inside a user chat thread."
+    },
+    "/appConfig/dashboard": {
+      "schema": { "$ref": "#/entities/AppDashboardConfig" },
+      "description": "Global dashboard greeting and admin notice readable by authenticated users and editable only by admin."
+    },
+    "/appConfig/dashboard/guides/{providerId}": {
+      "schema": { "$ref": "#/entities/ProviderGuideOverride" },
+      "description": "Admin-editable API key setup guides per AI platform."
+    }
+  }
+}

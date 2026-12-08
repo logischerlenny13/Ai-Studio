@@ -1,0 +1,355 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() &&
+        (
+          request.auth.token.email == 'lennardhgs@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidProviderId(id) {
+      return id in ['gemini', 'openai', 'anthropic', 'mistral', 'openrouter', 'groq', 'xai', 'deepseek', 'perplexity', 'custom'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProviderList(list) {
+      return list is list &&
+        list.size() <= 15 &&
+        (list.size() == 0 || (list[0] is string && list[0].size() >= 1 && list[0].size() <= 40)) &&
+        list.hasOnly(['gemini', 'openai', 'anthropic', 'mistral', 'openrouter', 'groq', 'xai', 'deepseek', 'perplexity', 'custom']);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'department',
+          'organizationName',
+          'onboardingCompleted',
+          'preferredProviderId',
+          'preferredModel',
+          'configuredProviders',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'department',
+          'organizationName',
+          'onboardingCompleted',
+          'preferredProviderId',
+          'preferredModel',
+          'configuredProviders',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.department is string && data.department.size() <= 80 &&
+        data.organizationName is string && data.organizationName.size() <= 80 &&
+        data.onboardingCompleted is bool &&
+        data.preferredProviderId is string && data.preferredProviderId.size() >= 1 && data.preferredProviderId.size() <= 40 &&
+        data.preferredModel is string && data.preferredModel.size() >= 1 && data.preferredModel.size() <= 120 &&
+        isValidProviderList(data.configuredProviders) &&
+        data.theme is string && (data.theme == 'dark' || data.theme == 'light') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'lastProviderId',
+          'lastModel',
+          'messageCount',
+          'preview',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'lastProviderId',
+          'lastModel',
+          'messageCount',
+          'preview',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.lastProviderId is string && data.lastProviderId.size() >= 1 && data.lastProviderId.size() <= 40 &&
+        data.lastModel is string && data.lastModel.size() >= 1 && data.lastModel.size() <= 120 &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+        data.preview is string && data.preview.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, chatId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'chatId',
+          'role',
+          'content',
+          'providerId',
+          'providerName',
+          'model',
+          'mode',
+          'latencyMs',
+          'voiceSource',
+          'hasGeneratedImage',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'chatId',
+          'role',
+          'content',
+          'providerId',
+          'providerName',
+          'model',
+          'mode',
+          'latencyMs',
+          'voiceSource',
+          'hasGeneratedImage',
+          'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.chatId is string && data.chatId == chatId && isValidId(data.chatId) &&
+        data.role is string && (data.role == 'user' || data.role == 'assistant') &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 20000 &&
+        data.providerId is string && data.providerId.size() <= 40 &&
+        data.providerName is string && data.providerName.size() <= 80 &&
+        data.model is string && data.model.size() <= 120 &&
+        data.mode is string && (data.mode == 'text' || data.mode == 'image') &&
+        data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 600000 &&
+        data.voiceSource is bool &&
+        data.hasGeneratedImage is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppDashboardConfig(data) {
+      return data.keys().hasAll(['greeting', 'announcement', 'allowServerFallback', 'updatedAt']) &&
+        data.keys().hasOnly(['greeting', 'announcement', 'allowServerFallback', 'updatedAt']) &&
+        data.greeting is string && data.greeting.size() >= 1 && data.greeting.size() <= 120 &&
+        data.announcement is string && data.announcement.size() <= 600 &&
+        data.allowServerFallback is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProviderGuideOverride(data, providerId) {
+      return data.keys().hasAll(['providerId', 'title', 'portalUrl', 'stepsText', 'updatedAt']) &&
+        data.keys().hasOnly(['providerId', 'title', 'portalUrl', 'stepsText', 'updatedAt']) &&
+        data.providerId is string && data.providerId == providerId && isValidProviderId(data.providerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.portalUrl is string && data.portalUrl.size() <= 300 &&
+        data.stepsText is string && data.stepsText.size() >= 1 && data.stepsText.size() <= 4000 &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /appConfig/dashboard (Admin-editable global config, zero PII) ---
+    match /appConfig/dashboard {
+      allow get: if isVerifiedUser();
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+        isValidAppDashboardConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidAppDashboardConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'greeting',
+          'announcement',
+          'allowServerFallback',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      match /guides/{providerId} {
+        allow get: if isValidProviderId(providerId) && isVerifiedUser();
+        allow list: if isVerifiedUser() && isValidProviderId(resource.data.providerId);
+
+        allow create: if isValidProviderId(providerId) &&
+          isAdmin() &&
+          isValidProviderGuideOverride(incoming(), providerId) &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidProviderId(providerId) &&
+          isAdmin() &&
+          isValidProviderGuideOverride(incoming(), providerId) &&
+          incoming().providerId == existing().providerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'portalUrl',
+            'stepsText',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidProviderId(providerId) && isAdmin();
+      }
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'department',
+            'organizationName',
+            'theme',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'onboardingCompleted',
+            'preferredProviderId',
+            'preferredModel',
+            'configuredProviders',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'department',
+            'organizationName',
+            'onboardingCompleted',
+            'preferredProviderId',
+            'preferredModel',
+            'configuredProviders',
+            'theme',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // --- Subcollection: /users/{userId}/chats/{chatId} ---
+      match /chats/{chatId} {
+        allow get: if isValidId(userId) && isValidId(chatId) && isOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId) && isOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(chatId) &&
+          isOwner(userId) &&
+          isValidChatThread(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) && isValidId(chatId) &&
+          isOwner(userId) &&
+          isValidChatThread(incoming(), userId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'lastProviderId',
+              'lastModel',
+              'messageCount',
+              'preview',
+              'updatedAt'
+            ])
+          ) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(chatId) &&
+          isOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+
+        // --- Subcollection: /users/{userId}/chats/{chatId}/messages/{messageId} ---
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(chatId) && isValidId(messageId) &&
+            isOwner(userId) &&
+            existing().ownerId == request.auth.uid;
+
+          allow list: if isValidId(userId) && isValidId(chatId) &&
+            isOwner(userId) &&
+            resource.data.ownerId == request.auth.uid;
+
+          allow create: if isValidId(userId) && isValidId(chatId) && isValidId(messageId) &&
+            isOwner(userId) &&
+            isValidChatMessage(incoming(), userId, chatId) &&
+            incoming().createdAt == request.time &&
+            existsAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)) &&
+            getAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+
+          allow update: if false;
+
+          allow delete: if isValidId(userId) && isValidId(chatId) && isValidId(messageId) &&
+            isOwner(userId) &&
+            existing().ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Relais",
+  "description": "Multi-KI-Gateway mit Server-Relay, Bildgenerierung, Spracherkennung, Anfrage-Freigabe und MDM-Richtlinien für Unternehmen.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
